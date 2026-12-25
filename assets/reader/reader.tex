@@ -1,0 +1,50 @@
+% Lesson reader skeleton. See example.tex for every element in use.
+% Build: latexmk -lualatex -interaction=nonstopmode -halt-on-error reader.tex
+\documentclass[11pt]{article}
+\usepackage{dosreader}
+
+\title{\sffamily\bfseries TOPIC}
+\author{DOS Programming Lesson}
+\date{Version 1 \textperiodcentered\ DATE}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{lessoninfo}
+\begin{tabular}{@{}ll@{}}
+Mode      & Real mode \\
+CPU       & 486DX (FPU present) \\
+Language  & C \\
+Toolchain & Open Watcom v2, 16-bit, small model \\
+\end{tabular}
+\end{lessoninfo}
+
+\tableofcontents
+\clearpage
+
+% One \section per LESSON.md outline step, in the same order, so "Section 3" = step 3.
+\section{Theory: TITLE}\label{sec:step1}
+
+\section{Exercise: TITLE}\label{sec:step2}
+\begin{exercise}{01-NAME}{TITLE}
+\exgoal ...
+\exproject \file{TOPIC/01-NAME/}, edit \file{main.c}; \cmd{make}, \cmd{make run}.
+\exverify ...
+\exhints{hint:01}
+\end{exercise}
+
+\appendix
+\section{Hints}
+\subsection{Exercise 01-NAME}\label{hint:01}
+\begin{enumerate}
+\item A pointer to the concept.
+\item A more specific nudge.
+\end{enumerate}
+
+\section{References}
+\begin{itemize}
+\item Ralf Brown's Interrupt List.
+\end{itemize}
+
+\end{document}

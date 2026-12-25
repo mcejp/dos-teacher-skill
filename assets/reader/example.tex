@@ -1,0 +1,151 @@
+% Showcase of every dosreader element. Reader authors: copy patterns from here.
+% Build: latexmk -lualatex -interaction=nonstopmode -halt-on-error example.tex
+\documentclass[11pt]{article}
+\usepackage{dosreader}
+
+\title{\sffamily\bfseries Keyboard Interrupt Handling}
+\author{DOS Programming Lesson}
+\date{Version 1 \textperiodcentered\ Example}
+
+\begin{document}
+\maketitle
+\thispagestyle{empty}
+
+\begin{lessoninfo}
+\begin{tabular}{@{}ll@{}}
+Mode      & Real mode \\
+CPU       & Vortex86DX (treated as 486DX, FPU present) \\
+Language  & C, with one assembly helper \\
+Toolchain & Open Watcom v2, 16-bit, small model \\
+\end{tabular}
+\end{lessoninfo}
+
+\tableofcontents
+\clearpage
+
+\section{Theory: From key press to handler}\label{sec:step1}
+
+When a key is pressed, the keyboard controller raises IRQ\,1. The master 8259
+PIC turns that into interrupt vector \hex{09h} (the BIOS programs IRQ\,0--7 to
+vectors \hex{08h}--\hex{0Fh}), and the CPU fetches the handler address from the
+interrupt vector table (IVT) at physical address \hex{0}.
+
+\begin{figure}[ht]
+\centering
+\begin{tikzpicture}[node distance=8mm and 17mm]
+  \node[dosbox] (kbd) {Keyboard};
+  \node[dosbox, right=of kbd] (kbc) {8042 controller};
+  \node[dosbox, right=of kbc] (pic) {8259 PIC};
+  \node[dosbox, right=of pic] (cpu) {CPU};
+  \draw[dosarrow] (kbd) -- node[above,doslabel]{scancode} (kbc);
+  \draw[dosarrow] (kbc) -- node[above,doslabel]{IRQ\,1} (pic);
+  \draw[dosarrow] (pic) -- node[above,doslabel]{vector 09h} (cpu);
+
+  \node[dosmem, below=12mm of cpu] (e8) {IVT[08h]: off, seg};
+  \node[dosmem, below=0pt of e8, fill=dosaccent!10] (e9) {IVT[09h]: off, seg};
+  \node[dosmem, below=0pt of e9] (ea) {IVT[0Ah]: off, seg};
+  \foreach \n/\a in {e8/0020, e9/0024, ea/0028}
+    \node[doslabel, right=2mm of \n, font=\footnotesize\ttfamily\color{dosmuted}] {0000:\a};
+  \draw[dosarrow] (cpu) -- node[right,doslabel]{lookup} (e8);
+
+  \node[dosbox, left=30mm of e9] (isr) {your ISR};
+  \draw[dosarrow] (e9) -- node[above,doslabel]{CS:IP $\leftarrow$ seg:off} (isr);
+\end{tikzpicture}
+\caption{The path of a key press in real mode. Each IVT entry is 4 bytes:
+offset first, then segment.}
+\label{fig:path}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\caption{I/O ports used in this lesson.}
+\label{tab:ports}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Port & Device & Use \\
+\midrule
+\port{20h} & Master 8259 & Command: write \hex{20h} here to send EOI \\
+\port{21h} & Master 8259 & Interrupt mask register (IMR) \\
+\port{60h} & 8042 controller & Read the scancode \\
+\port{43h} & 8253/8254 PIT & Mode/command byte \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The PIT mode/command byte written to \port{43h} packs four fields:
+
+\begin{center}
+\begin{bytefield}[endianness=big,bitwidth=3em]{8}
+\bitheader{0-7} \\
+\bitbox{2}{channel} & \bitbox{2}{access} & \bitbox{3}{mode} & \bitbox{1}{BCD}
+\end{bytefield}
+\end{center}
+
+\begin{dosnote}[Why vector 09h]
+On the original IBM PC the BIOS mapped IRQs onto vectors \hex{08h}--\hex{0Fh},
+which collide with CPU exception vectors on the 286 and later. PC compatibles keep the
+mapping for compatibility.
+\end{dosnote}
+
+An interrupt handler in Open Watcom looks like this:
+
+\begin{ccode}
+static void (__interrupt __far *old_kbd)(void);
+static volatile unsigned char last_scancode;
+
+static void __interrupt __far kbd_isr(void)
+{
+    last_scancode = inp(0x60);   /* read before EOI */
+    outp(0x20, 0x20);            /* EOI to master PIC */
+}
+\end{ccode}
+
+The same EOI in assembly:
+
+\begin{asmcode}
+        mov al, 20h
+        out 20h, al     ; non-specific EOI to master PIC
+        iret
+\end{asmcode}
+
+\begin{pitfall}[Forgetting the EOI]
+Without an EOI the PIC never delivers IRQ\,1 again, and lower-priority IRQs
+are blocked as well. The machine seems to freeze after the first key.
+\end{pitfall}
+
+\section{Exercise: Capture scancodes}\label{sec:step2}
+
+\begin{exercise}{01-scancode}{Show raw scancodes}
+\exgoal Install a handler for INT \hex{09h} that stores the last scancode,
+and print it from the main loop until \kbd{Esc} is pressed (scancode \hex{01h}).
+\exproject \file{keyboard/01-scancode/}, edit \file{main.c};
+build with \cmd{make}, run with \cmd{make run}.
+\exverify Pressing and releasing a key prints two values: the make code, then the
+same value with bit 7 set (the break code). DOS no longer sees keystrokes while
+your handler is installed.
+\exhints{hint:01}
+\end{exercise}
+
+Build and run:
+
+\begin{shellcode}
+make && make run
+\end{shellcode}
+
+\appendix
+\section{Hints}
+\subsection{Exercise 01-scancode}\label{hint:01}
+\begin{enumerate}
+\item Look at \cref{tab:ports}: which port gives the scancode, and which one
+      acknowledges the interrupt?
+\item Save the old vector with \texttt{\_dos\_getvect(0x09)} before installing
+      yours, and restore it before \texttt{main} returns.
+\end{enumerate}
+
+\section{References}
+\begin{itemize}
+\item Ralf Brown's Interrupt List: INT 09h, INT 21h/AH=25h and 35h.
+\item Intel 8259A data sheet: OCW2 (end of interrupt).
+\end{itemize}
+
+\end{document}

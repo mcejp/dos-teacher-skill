@@ -1,0 +1,129 @@
+% dosreader.sty: house style for dos-teacher lesson readers. Compile with lualatex.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{dosreader}[2026/12/11 DOS lesson reader style]
+
+\RequirePackage{iftex}
+\RequireLuaTeX
+
+% ---- Fonts -----------------------------------------------------------------
+\RequirePackage{fontspec}
+\RequirePackage{unicode-math}
+\setmainfont{TeX Gyre Pagella}
+\setsansfont{TeX Gyre Heros}[Scale=MatchLowercase]
+\setmonofont{Latin Modern Mono}[Scale=MatchLowercase]
+\setmathfont{TeX Gyre Pagella Math}
+
+% ---- Page and text ---------------------------------------------------------
+\RequirePackage[a4paper,margin=25mm,headheight=14pt]{geometry}
+\RequirePackage{microtype}
+\RequirePackage{xcolor}
+\RequirePackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{0.5\baselineskip}
+\setlength{\parindent}{0pt}
+
+\definecolor{dosaccent}{HTML}{1F4E79}
+\definecolor{doswarn}{HTML}{9C2A00}
+\definecolor{dosmuted}{HTML}{5F6B73}
+\definecolor{doscodebg}{HTML}{F5F6F7}
+
+% ---- Tables ----------------------------------------------------------------
+\RequirePackage{booktabs}
+\RequirePackage{array}
+\RequirePackage{tabularx}
+\RequirePackage{caption}
+\captionsetup{font=small,labelfont={bf,color=dosaccent}}
+
+% ---- Figures ---------------------------------------------------------------
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,fit,shapes.multipart,decorations.pathreplacing,matrix}
+\tikzset{
+  dosbox/.style={draw,thick,minimum height=7mm,inner sep=4pt,font=\small},
+  dosmem/.style={draw,minimum width=34mm,minimum height=6mm,font=\small\ttfamily},
+  dosarrow/.style={-{Stealth[length=2.2mm]},thick},
+  doslabel/.style={font=\footnotesize\color{dosmuted}},
+}
+\RequirePackage{bytefield}
+
+% ---- Code listings (keep listings ASCII-only: listings mishandles UTF-8) ---
+\RequirePackage{listings}
+\lstdefinestyle{dosbase}{
+  basicstyle=\ttfamily\small,
+  columns=fullflexible, keepspaces=true,
+  backgroundcolor=\color{doscodebg},
+  frame=leftline, framerule=1.5pt, rulecolor=\color{dosaccent!60},
+  % numbers off by default; [numbers=left] fits between the rule and the code
+  numbers=none, numberstyle=\tiny\color{dosmuted}, numbersep=6pt,
+  xleftmargin=22pt, framexleftmargin=18pt, framesep=4pt,
+  % colour only: Latin Modern Mono has no bold face
+  keywordstyle=\color{dosaccent},
+  commentstyle=\itshape\color{dosmuted},
+  stringstyle=\color{doswarn!80!black},
+  showstringspaces=false, tabsize=4, breaklines=true,
+  aboveskip=6pt, belowskip=6pt,
+}
+\lstdefinestyle{c}{style=dosbase, language=C,
+  morekeywords={__interrupt,__far,__near,__huge,__cdecl,__watcall,__loadds,__saveregs,
+                _interrupt,_far,_near,far,near,huge,volatile,inline,bool,uint8_t,uint16_t,uint32_t}}
+\lstdefinestyle{cpp}{style=dosbase, language=C++,
+  morekeywords={__interrupt,__far,__near,__huge,__cdecl,__watcall,__loadds,volatile,
+                uint8_t,uint16_t,uint32_t}}
+\lstdefinestyle{nasm}{style=dosbase, language=[x86masm]Assembler,
+  morekeywords={bits,cpu,segment,section,group,global,extern,org,resb,resw,resd,
+                db,dw,dd,dq,times,equ,class,use16,use32,iret,iretd,retf,cli,sti,cld,std}}
+\lstdefinestyle{shell}{style=dosbase, language={}}
+\lstnewenvironment{ccode}[1][]{\lstset{style=c,#1}}{}
+\lstnewenvironment{cppcode}[1][]{\lstset{style=cpp,#1}}{}
+\lstnewenvironment{asmcode}[1][]{\lstset{style=nasm,#1}}{}
+\lstnewenvironment{shellcode}[1][]{\lstset{style=shell,#1}}{}
+
+% ---- Inline markup ---------------------------------------------------------
+\newcommand{\reg}[1]{\texttt{#1}}               % register: \reg{AX}
+\newcommand{\port}[1]{\texttt{#1}}              % I/O port: \port{60h}
+\newcommand{\hex}[1]{\texttt{#1}}               % hex value: \hex{0xA000}
+\newcommand{\intr}[2]{\texttt{INT~#1}/\texttt{AH=#2}}  % \intr{21h}{09h}
+\newcommand{\file}[1]{\texttt{#1}}
+\newcommand{\cmd}[1]{\texttt{#1}}
+\newcommand{\kbd}[1]{\textsf{\small #1}}        % key: \kbd{Ctrl}+\kbd{Break}
+
+% ---- Boxes -----------------------------------------------------------------
+\RequirePackage[most]{tcolorbox}
+\tcbset{dosbase/.style={enhanced,breakable,sharp corners=south,
+  boxrule=0.6pt,left=6pt,right=6pt,top=4pt,bottom=4pt,
+  fonttitle=\sffamily\bfseries\small,before skip=8pt,after skip=8pt}}
+
+% Exercise: \begin{exercise}{01-hello}{Print a string with INT 21h} ... \end{exercise}
+\newtcolorbox{exercise}[2]{dosbase,colback=dosaccent!4,colframe=dosaccent,
+  title={Exercise #1: #2}}
+\newtcolorbox{pitfall}[1][]{dosbase,colback=doswarn!4,colframe=doswarn,
+  title={Pitfall\ifx\relax#1\relax\else: #1\fi}}
+\newtcolorbox{dosnote}[1][]{dosbase,colback=dosmuted!5,colframe=dosmuted,
+  title={Note\ifx\relax#1\relax\else: #1\fi}}
+\newtcolorbox{lessoninfo}{dosbase,colback=white,colframe=dosaccent!50,
+  title={This lesson}}
+
+% Labelled fields inside an exercise box
+\newcommand{\exgoal}{\par\textbf{\sffamily\small Goal.}\ }
+\newcommand{\exproject}{\par\textbf{\sffamily\small Project.}\ }
+\newcommand{\exverify}{\par\textbf{\sffamily\small How you know it works.}\ }
+\newcommand{\exhints}[1]{\par\textbf{\sffamily\small Stuck?}\ Hints in \cref{#1}.}
+
+% ---- Headings, references, links ------------------------------------------
+\RequirePackage{titlesec}
+\titleformat{\section}{\sffamily\Large\bfseries\color{dosaccent}}{\thesection}{0.8em}{}
+\titleformat{\subsection}{\sffamily\large\bfseries}{\thesubsection}{0.8em}{}
+\titleformat{\subsubsection}{\sffamily\normalsize\bfseries}{\thesubsubsection}{0.8em}{}
+
+\RequirePackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+% \FirstMark: the section the page starts in (\leftmark would give the last one)
+\fancyhead[L]{\sffamily\small\color{dosmuted}\FirstMark{2e-left}}
+\fancyhead[R]{\sffamily\small\color{dosmuted}\thepage}
+\renewcommand{\headrulewidth}{0pt}
+
+\RequirePackage[hidelinks]{hyperref}
+\hypersetup{colorlinks=true,linkcolor=dosaccent,urlcolor=dosaccent,citecolor=dosaccent}
+\RequirePackage[capitalise,noabbrev]{cleveref}
+
+\endinput
